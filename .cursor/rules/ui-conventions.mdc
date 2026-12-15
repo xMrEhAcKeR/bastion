@@ -1,0 +1,33 @@
+---
+description: UI conventions for Bastion frontend
+globs: frontend/**/*
+alwaysApply: false
+---
+
+# UI Conventions
+
+- **Console layout** — no rail. `AppShell` renders the global `.topbar`; every screen
+  renders its own `ContextBar` beneath it and then full-width content (ui-ux-agent v5)
+- **Light is the default theme**; dark lives on `html[data-theme="dark"]`. Every semantic
+  token needs a value in both blocks — never let a dark hue leak onto the white canvas
+- Theme state is read from the DOM attribute via `useSyncExternalStore`, applied before
+  first paint by the inline script in `layout.tsx`, and stored under `bastion-theme`
+- Results use `ReviewConsole`: scope rail → dense finding list → reading pane. It reads
+  like an inbox; it is not one. Never use mail words (mailbox, archive, filed, unread) —
+  they are findings, scopes and decisions
+- Every decision goes through `apply(items, kind)`: successor resolved before the write,
+  a `revert` closure recorded, undo toast shown. Row action, pane button, keystroke and
+  bulk all share it
+- The finding list is an ARIA `grid`/`row`/`gridcell`, never a listbox — rows carry
+  interactive controls
+- Style with the component classes in `globals.css`; severity colour comes from
+  `--sev-*` tokens only — never Tailwind colour literals
+- Readiness lives in the top bar (`ReadinessChip`, popover) and settings (`ReadinessPanel`)
+- Always show confidence alongside severity
+- Snippets are pre-redacted by the backend — display as-is
+- Never hide state the API reports (AI run status, skipped scanners, dismissed findings)
+- Errors get diagnosed into a `callout` with the fix and an action, never raw stderr
+- No setState directly in an effect body — inline the promise or derive with useMemo
+- No reading `ref.current` during render; keep fallback values in state
+- A successful refetch must `setError(null)` or the retry button looks dead
+- API base URL: same-origin `/api/*` proxied to the backend (port 8001) via `next.config.ts`

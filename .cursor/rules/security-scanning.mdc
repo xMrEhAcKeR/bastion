@@ -1,0 +1,13 @@
+---
+description: Security scanning conventions for backend
+globs: backend/**/*
+alwaysApply: false
+---
+
+# Security Scanning Rules
+
+- Never log or persist raw secrets or tokens
+- Redact snippets via `utils/redaction.py` before DB insert
+- Scanner subprocess errors must strip auth URLs
+- New scanner deps require explicit approval and version pin in `versions.lock`
+- Fixture tests must run in CI for regression coverage

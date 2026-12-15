@@ -1,0 +1,3167 @@
+@import "tailwindcss";
+
+/* ============================================================
+   Bastion v4 — Review console, light-first
+   Tokens → primitives → views. One generation of CSS, no legacy.
+
+   Light is the default. Dark is a first-class alternate selected by
+   [data-theme="dark"] on <html>, set before first paint by an inline
+   script in layout.tsx. Every semantic token carries a different value
+   per theme — no dark hue is reused on a white canvas.
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces — canvas is the page, surface is the content plane */
+  --canvas: #f7f8fa;
+  --surface: #ffffff;
+  --surface-raised: #f9fafb;   /* toolbars and strips inside a white plane */
+  --surface-hover: #f2f4f7;
+  --inset: #f4f6f8;            /* recessed: code, logs, meters, tracks */
+  --field: #ffffff;            /* form control fill */
+
+  /* Lines. --line-soft is the 1px hairline that structures the whole UI.
+     --line-control is the only border that acts as a control's sole
+     boundary, so it is held at >= 3:1 (WCAG 1.4.11): 3.39:1 on white. */
+  --line-soft: #e4e7ec;
+  --line: #d0d5dd;
+  --line-control: #828c9e;
+
+  /* Ink — 17.75 / 7.69 / 4.97 on white; faint still clears 4.5:1 on every surface */
+  --ink: #101828;
+  --ink-muted: #475467;
+  --ink-faint: #667085;
+
+  /* Accent — single indigo. 6.29:1 both ways against white. */
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-bright: #4338ca;
+  --accent-dim: #4f46e514;
+  --accent-line: #4f46e547;
+  --on-accent: #ffffff;
+
+  /* Severity — the single source of truth for finding colour.
+     Light values, re-tuned from scratch: the dark palette's #ef5f5f / #e8945a /
+     #d6bb5c / #74b98c measure 3.24 / 2.38 / 1.89 / 2.32 on white and are unusable
+     here. These clear 4.76:1 at worst across every surface and every 10% badge
+     tint. Hue ladder 358/25/42/152/216 matches the dark set, so severity keeps
+     the same identity in both themes. */
+  --sev-critical: #b4191d;
+  --sev-high: #a54500;
+  --sev-medium: #7f5900;
+  --sev-low: #0a6a3e;
+  --sev-info: #495464;
+
+  /* Status rides the same hue ladder so one colour keeps one meaning */
+  --ok: #0a6a3e;
+  --warn: #7f5900;
+  --bad: #b4191d;
+
+  --tint: 10%;                 /* badge / callout wash strength */
+
+  /* Elevation — light needs shadow to separate planes; dark uses line */
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-md: 0 4px 8px -2px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 12px 16px -4px rgba(16, 24, 40, 0.08), 0 4px 6px -2px rgba(16, 24, 40, 0.03);
+  --shadow-up: 0 -2px 4px rgba(16, 24, 40, 0.04);
+  --scrim: rgba(16, 24, 40, 0.45);
+
+  /* Shape */
+  --r-sm: 0.25rem;
+  --r-md: 0.375rem;
+  --r-lg: 0.5rem;
+  --r-full: 9999px;
+
+  /* Metrics */
+  --topbar-h: 2.875rem;
+  --contextbar-h: 2.625rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #0f1319;
+  --surface: #161b23;
+  --surface-raised: #1c222c;
+  --surface-hover: #222936;
+  --inset: #0b0e13;
+  --field: #0b0e13;
+
+  --line-soft: #242b36;
+  --line: #303949;
+  --line-control: #607495;
+
+  --ink: #e8ecf3;
+  --ink-muted: #9aa7ba;
+  --ink-faint: #7d8ca3;
+
+  /* Lightened from #9a93ff: an accent badge sitting inside an accent-tinted
+     selected row stacks two washes, and the darker indigo measured 4.32:1 there.
+     #a8a1ff holds 4.78:1 in that worst case and 7.0–8.2:1 everywhere else. */
+  --accent: #a8a1ff;
+  --accent-strong: #c0bbff;
+  --accent-bright: #c0bbff;
+  --accent-dim: #a8a1ff1f;
+  --accent-line: #a8a1ff59;
+  --on-accent: #0f1319;
+
+  /* Same hue ladder, inverted lightness: 4/27/42/148/215.
+     Worst case across every dark surface and its 14% badge tint is 4.81:1. */
+  --sev-critical: #ff7b72;
+  --sev-high: #fb9a4b;
+  --sev-medium: #e3b341;
+  --sev-low: #4fd18c;
+  --sev-info: #9aabc2;
+
+  --ok: #4fd18c;
+  --warn: #e3b341;
+  --bad: #ff7b72;
+
+  --tint: 14%;
+
+  --shadow-xs: none;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --shadow-up: none;
+  --scrim: rgba(5, 8, 12, 0.72);
+}
+
+@theme inline {
+  --color-bg-primary: var(--canvas);
+  --color-bg-inset: var(--inset);
+  --color-surface: var(--surface);
+  --color-elevated: var(--surface-raised);
+  --color-primary: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-surface-border: var(--line);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-mono-code);
+}
+
+* {
+  min-width: 0;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv05" 1, "cv11" 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* ── Brand ──────────────────────────────────────────────── */
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.brand-tile {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-xs);
+}
+
+.brand-text {
+  text-align: left;
+  line-height: 1.25;
+}
+
+.brand-name {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.brand-tag {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+/* ── App frame ──────────────────────────────────────────────
+   Focus mode has no rail. Chrome is two stacked sticky rows:
+   row 1 (.topbar) is global — brand, navigation, machine readiness,
+   theme. Row 2 (.contextbar) is supplied by each screen and sticks
+   directly beneath it, so the two read as one bar with no cross-tree
+   state plumbing. Everything below is full width.
+   ──────────────────────────────────────────────────────────── */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: var(--topbar-h);
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: var(--r-md);
+}
+
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.topbar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0.3125rem 0.5625rem;
+  border-radius: var(--r-md);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.topbar-link:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.topbar-link.is-active {
+  color: var(--accent);
+  font-weight: 550;
+  background: var(--accent-dim);
+}
+
+.topbar-icon {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+  transition: color 0.12s;
+}
+
+.topbar-link:hover .topbar-icon { color: var(--ink-muted); }
+.topbar-link.is-active .topbar-icon { color: var(--accent); }
+
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+/* ── Chip button + popover ──────────────────────────────────
+   Readiness lost its rail; it lives here as a one-line verdict that
+   opens the full breakdown. */
+
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.chip-button:hover,
+.chip-button[aria-expanded="true"] {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.popover-host {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 0.4375rem);
+  right: 0;
+  z-index: 60;
+  width: 21rem;
+  max-width: calc(100vw - 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  padding: 0.75rem;
+}
+
+.popover--left {
+  right: auto;
+  left: 0;
+}
+
+.popover-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.625rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+/* ── Theme toggle — compact icon pair in the bar ─────────── */
+
+.theme-toggle {
+  display: inline-flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--inset);
+}
+
+.theme-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.5rem;
+  border-radius: var(--r-sm);
+  color: var(--ink-faint);
+  transition: background 0.12s, color 0.12s;
+}
+
+.theme-toggle button:hover {
+  color: var(--ink-muted);
+}
+
+.theme-toggle button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+
+/* ── Context bar (row 2, supplied per screen) ─────────────── */
+
+.contextbar {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--contextbar-h);
+  padding: 0.375rem 0.875rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-xs);
+}
+
+.contextbar-id {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.contextbar-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.contextbar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+.contextbar-right {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.contextbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0.1875rem 0.375rem 0.1875rem 0.25rem;
+  border-radius: var(--r-sm);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  transition: background 0.12s, color 0.12s;
+}
+
+.contextbar-back:hover {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+
+/* Session progress — "how much of this queue is behind me" */
+
+.session {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.session-track {
+  width: 6.5rem;
+  height: 0.375rem;
+  border-radius: var(--r-full);
+  background: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.session-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+@media (max-width: 760px) {
+  .topbar-label {
+    display: none;
+  }
+
+  .contextbar {
+    position: static;
+  }
+}
+
+/* ── View container ─────────────────────────────────────── */
+
+/* With the rail gone every screen is full width and centres its own measure. */
+.view {
+  width: 100%;
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 3rem;
+}
+
+.view--wide {
+  max-width: 104rem;
+}
+
+.view--narrow {
+  max-width: 56rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.75rem 0 0.625rem;
+}
+
+.section-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ── Card ───────────────────────────────────────────────── */
+
+.card {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  padding: 1.125rem 1.25rem;
+}
+
+.card + .card {
+  margin-top: 0.875rem;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.875rem;
+}
+
+.card-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.card-sub {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+/* ── Buttons ────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  padding: 0.375rem 0.6875rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 550;
+}
+
+.btn--primary:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+/* 55%, not 45%: at 45% the destructive button's border measured 2.96:1 on white
+   and is the control's own boundary. 55% gives 3.49:1 light / 3.51:1 dark. */
+.btn--danger {
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
+  background: color-mix(in srgb, var(--bad) var(--tint), var(--surface));
+  color: var(--bad);
+}
+
+.btn--danger:hover:not(:disabled) {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 18%, var(--surface));
+  color: var(--bad);
+}
+
+.btn--ok {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--line));
+  background: color-mix(in srgb, var(--ok) var(--tint), var(--surface));
+  color: var(--ok);
+}
+
+.btn--ok:hover:not(:disabled) {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+  color: var(--ok);
+}
+
+.btn--sm {
+  padding: 0.1875rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+/* ── Form ───────────────────────────────────────────────── */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+}
+
+.field-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.field-hint {
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.input {
+  width: 100%;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-md);
+  background: var(--field);
+  box-shadow: var(--shadow-xs);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.8125rem;
+  color: var(--ink);
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.input::placeholder {
+  color: var(--ink-faint);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+textarea.input {
+  resize: vertical;
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--inset);
+}
+
+.segmented button {
+  padding: 0.25rem 0.6875rem;
+  border-radius: var(--r-sm);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.segmented button:hover {
+  color: var(--ink);
+}
+
+.segmented button.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 550;
+  box-shadow: var(--shadow-xs);
+}
+
+/* ── Badges & pills ─────────────────────────────────────── */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  padding: 0.0625rem 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.badge--critical {
+  color: var(--sev-critical);
+  border-color: color-mix(in srgb, var(--sev-critical) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-critical) var(--tint), transparent);
+}
+
+.badge--high {
+  color: var(--sev-high);
+  border-color: color-mix(in srgb, var(--sev-high) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-high) var(--tint), transparent);
+}
+
+.badge--medium {
+  color: var(--sev-medium);
+  border-color: color-mix(in srgb, var(--sev-medium) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-medium) var(--tint), transparent);
+}
+
+.badge--low {
+  color: var(--sev-low);
+  border-color: color-mix(in srgb, var(--sev-low) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-low) var(--tint), transparent);
+}
+
+.badge--info {
+  color: var(--sev-info);
+  border-color: color-mix(in srgb, var(--sev-info) 32%, transparent);
+  background: color-mix(in srgb, var(--sev-info) var(--tint), transparent);
+}
+
+.badge--neutral {
+  color: var(--ink-muted);
+  border-color: var(--line);
+  background: var(--inset);
+}
+
+.badge--ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 28%, transparent);
+  background: color-mix(in srgb, var(--ok) var(--tint), transparent);
+}
+
+.badge--warn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 28%, transparent);
+  background: color-mix(in srgb, var(--warn) var(--tint), transparent);
+}
+
+.badge--bad {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 28%, transparent);
+  background: color-mix(in srgb, var(--bad) var(--tint), transparent);
+}
+
+.badge--accent {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-dim);
+}
+
+.badge--outline {
+  background: transparent;
+}
+
+.badge--dashed {
+  border-style: dashed;
+}
+
+.dot {
+  /* Explicit display: the dot is no longer always a flex item, and width on an
+     inline span is ignored. */
+  display: inline-block;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: var(--r-full);
+  flex-shrink: 0;
+  background: var(--ink-faint);
+}
+
+.dot--critical { background: var(--sev-critical); }
+.dot--high { background: var(--sev-high); }
+.dot--medium { background: var(--sev-medium); }
+.dot--low { background: var(--sev-low); }
+.dot--info { background: var(--sev-info); }
+.dot--ok { background: var(--ok); }
+.dot--warn { background: var(--warn); }
+.dot--bad { background: var(--bad); }
+
+.dot--pulse {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot--pulse {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 1.125rem;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  padding: 0 0.25rem;
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.625rem;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+/* ── Readiness ──────────────────────────────────────────── */
+
+.ready-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+}
+
+.ready-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.3125rem 0.375rem;
+  border-radius: var(--r-sm);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+.ready-item:hover {
+  background: var(--surface-hover);
+}
+
+.ready-item-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ready-item-value {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+/* ── Table ──────────────────────────────────────────────── */
+
+/* border-collapse: separate, not collapse — `overflow: hidden` would clip the
+   rounded corners but would also make the table its own scrollport and kill the
+   sticky header. Corner radii go on the corner cells instead. */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.table thead tr:first-child th:first-child { border-top-left-radius: calc(var(--r-lg) - 1px); }
+.table thead tr:first-child th:last-child { border-top-right-radius: calc(var(--r-lg) - 1px); }
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  background: var(--surface-raised);
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.5625rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table tbody tr:hover td {
+  background: var(--surface-raised);
+}
+
+.table-link {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.table-link:hover {
+  color: var(--accent);
+}
+
+.table-sub {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+}
+
+/* ── Severity distribution bar ──────────────────────────── */
+
+.sevbar {
+  display: flex;
+  height: 0.375rem;
+  border-radius: var(--r-full);
+  overflow: hidden;
+  background: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.sevbar span {
+  height: 100%;
+}
+
+.sevbar-critical { background: var(--sev-critical); }
+.sevbar-high { background: var(--sev-high); }
+.sevbar-medium { background: var(--sev-medium); }
+.sevbar-low { background: var(--sev-low); }
+.sevbar-info { background: var(--sev-info); }
+
+.sevcounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.sevcount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+
+/* ── Stats ──────────────────────────────────────────────── */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--line-soft);
+  box-shadow: var(--shadow-xs);
+}
+
+.stat {
+  padding: 0.75rem 0.9375rem;
+  background: var(--surface);
+}
+
+.stat-value {
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.stat-label {
+  margin-top: 0.1875rem;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+
+.stat--critical .stat-value { color: var(--sev-critical); }
+.stat--high .stat-value { color: var(--sev-high); }
+.stat--ok .stat-value { color: var(--ok); }
+
+/* ── Callout ────────────────────────────────────────────── */
+
+.callout {
+  display: flex;
+  gap: 0.75rem;
+  border: 1px solid var(--line-soft);
+  border-left-width: 3px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  padding: 0.8125rem 1rem;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.callout--bad {
+  border-left-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 5%, var(--surface));
+}
+
+.callout--warn {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 5%, var(--surface));
+}
+
+.callout--ok {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 5%, var(--surface));
+}
+
+.callout-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.callout-body {
+  margin-top: 0.25rem;
+  line-height: 1.55;
+}
+
+.callout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.code-block {
+  margin-top: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--inset);
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.inline-code {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  background: var(--inset);
+  padding: 0.0625rem 0.25rem;
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: var(--ink);
+}
+
+/* ── Empty / loading ────────────────────────────────────── */
+
+.empty {
+  padding: 2.75rem 1.5rem;
+  text-align: center;
+}
+
+.empty-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.empty-body {
+  margin: 0.5rem auto 0;
+  max-width: 34rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.skeleton {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-hover) 50%, var(--surface) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* ── Scroll areas ───────────────────────────────────────── */
+
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--r-full);
+  background: var(--line);
+  background-clip: content-box;
+}
+
+.scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--line-control);
+  background-clip: content-box;
+}
+
+/* ── Pipeline ───────────────────────────────────────────── */
+
+.pipeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pipeline-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.3125rem 0;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+.pipeline-marker {
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-full);
+}
+
+.pipeline-stage:not(:last-child) .pipeline-marker::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1.5px;
+  height: 0.6875rem;
+  transform: translateX(-50%);
+  background: var(--line);
+}
+
+.pipeline-stage.is-done {
+  color: var(--ink-muted);
+}
+
+.pipeline-stage.is-done .pipeline-marker {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+.pipeline-stage.is-done .pipeline-marker::after {
+  background: color-mix(in srgb, var(--ok) 40%, var(--line));
+}
+
+.pipeline-stage.is-active {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.pipeline-stage.is-active .pipeline-marker {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+.pipeline-stage.is-failed {
+  color: var(--bad);
+}
+
+.pipeline-stage.is-failed .pipeline-marker {
+  border-color: var(--bad);
+  background: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 15%, transparent);
+}
+
+.pipeline-elapsed {
+  margin-left: auto;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+.log {
+  max-height: 11rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--inset);
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+.log-line {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.log-line-num {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+  user-select: none;
+}
+
+.log-line:last-child {
+  color: var(--ink);
+}
+
+.progress {
+  height: 0.25rem;
+  border-radius: var(--r-full);
+  background: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+/* ── Focus mode: the results screen ─────────────────────────
+   One finding at a time. The screen is three fixed rows and one scroller:
+   chrome (AI banner + coverage) says what qualifies the queue, the filmstrip
+   carries position and remaining work, the stage carries the finding, and the
+   dock carries the decision. There is no list column — the whole set is reachable
+   from the queue filter in the context bar and from ⌘K.
+   ──────────────────────────────────────────────────────────── */
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: calc(100dvh - var(--topbar-h));
+}
+
+.console-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem 1.25rem 1rem;
+}
+
+/* ── Queue filter — chrome-level, because it decides what "next" means ── */
+
+.qfilter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.qfilter-chip strong {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+/* Anything other than the whole of the default queue is announced, not implied:
+   the filmstrip below means something different the moment this goes accent. */
+.qfilter-chip.is-narrowed {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent-strong);
+}
+
+.qfilter-chip.is-narrowed strong,
+.qfilter-chip.is-narrowed .qfilter-count {
+  color: var(--accent-strong);
+}
+
+.qfilter-count {
+  padding: 0 0.25rem;
+  border-radius: var(--r-sm);
+  background: var(--inset);
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+}
+
+.qfilter-panel {
+  width: 22.5rem;
+}
+
+/* Secondary filters ride as removable tokens next to the queue they narrow. */
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.4375rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-full);
+  background: var(--accent-dim);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  color: var(--accent-strong);
+}
+
+.token-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--r-full);
+  color: var(--accent-strong);
+}
+
+.token-x:hover {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  margin-top: 0.5rem;
+}
+
+.filter-group--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.filter-heading {
+  margin-top: 0.75rem;
+}
+
+.filter-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.3125rem 0.4375rem;
+  border-radius: var(--r-md);
+  text-align: left;
+  color: var(--ink-muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.filter-opt:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.filter-opt[aria-checked="true"] {
+  background: var(--accent-dim);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--accent-strong);
+}
+
+.filter-opt-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.filter-opt-desc {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.filter-opt-count {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0.1875rem 0.4375rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.filter-pill:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.filter-pill[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent-strong);
+}
+
+.filter-pill .filter-opt-count {
+  margin-left: 0.125rem;
+}
+
+/* ── Coverage strip — qualifies every finding in the queue ── */
+
+.coverage-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3125rem 0.875rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+}
+
+.coverage-strip--warn {
+  box-shadow: inset 3px 0 0 var(--warn);
+  background: color-mix(in srgb, var(--warn) 4%, var(--surface));
+}
+
+.coverage-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.coverage-note {
+  margin-left: auto;
+  color: var(--warn);
+}
+
+/* ── Filmstrip — the queue as one mark per finding ──────────
+   This replaces the list column outright: it is where position and remaining work
+   live. Colour is severity and only severity; state is carried by shape, so a
+   monochrome read still separates decided from not decided.
+   ──────────────────────────────────────────────────────────── */
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  padding: 0.3125rem 0.875rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.strip-nav {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink-muted);
+  transition: background 0.12s, color 0.12s;
+}
+
+.strip-nav:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.strip-nav:disabled {
+  border-color: var(--line-soft);
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+/* Only as wide as the queue it holds, so position and tools sit next to the marks
+   instead of across an empty gutter; it starts scrolling once the marks outgrow the row. */
+.strip-track {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: flex-end;
+  gap: 0.25rem;
+  min-width: 0;
+  /* Tall enough that the current mark's ring and caret sit inside the padding box —
+     an overflow-x scroller clips at that edge on the cross axis too. */
+  height: 3.25rem;
+  padding: 0.5rem 0.125rem 0.1875rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.strip-track::-webkit-scrollbar {
+  height: 6px;
+}
+
+.strip-track::-webkit-scrollbar-thumb {
+  border-radius: var(--r-full);
+  background: var(--line);
+}
+
+/* One mark per finding. --mark is the finding's severity colour and is the only
+   colour in here, so the strip reads as a severity histogram of what is left. */
+.mark {
+  position: relative;
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 1.125rem;
+  border: 1.5px solid var(--mark);
+  border-radius: var(--r-sm);
+  background: var(--mark);
+  transition: height 0.12s ease, width 0.12s ease;
+}
+
+.mark--critical { --mark: var(--sev-critical); }
+.mark--high { --mark: var(--sev-high); }
+.mark--medium { --mark: var(--sev-medium); }
+.mark--low { --mark: var(--sev-low); }
+.mark--info { --mark: var(--sev-info); }
+
+.mark:hover {
+  height: 1.5rem;
+}
+
+/* Decided: hollow. Dismissed: hollow and struck through. Shape, not opacity —
+   a faded mark would read as "lower severity", and severity is the colour channel. */
+.mark.is-decided,
+.mark.is-dismissed {
+  background: color-mix(in srgb, var(--mark) 20%, var(--surface));
+}
+
+.mark.is-dismissed::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  background: linear-gradient(
+    to bottom right,
+    transparent calc(50% - 1px),
+    var(--mark) calc(50% - 1px),
+    var(--mark) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+/* The current mark is taller, wider, ringed in ink and capped with a caret.
+   "Where am I" must survive a glance from across the desk. */
+.mark.is-current {
+  width: 0.75rem;
+  height: 1.75rem;
+  margin: 0 0.125rem;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.mark.is-current::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.625rem;
+  transform: translateX(-50%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--ink);
+}
+
+.strip-pos {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  line-height: 1.25;
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
+.strip-pos-count {
+  white-space: nowrap;
+}
+
+.strip-pos-sub {
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.strip-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* ── Stage — one finding, full width, nothing beside it ───── */
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.reading-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1rem;
+}
+
+.reading-position {
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+  margin-bottom: 0.5rem;
+}
+
+.reading-empty {
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+/* ── Console: scopes · queue · reading ───────────────────── */
+
+.console {
+  display: grid;
+  grid-template-columns: 13rem minmax(20rem, 1.15fr) minmax(26rem, 1.5fr);
+  /* Rows default to auto, which sizes to content — the tall reading pane would then
+     push the decision dock past the viewport. Pin the row to the container height. */
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.scopes {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 1rem;
+  padding: 0.875rem 0.625rem;
+  border-right: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.scope-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+}
+
+.scope-label {
+  padding: 0 0.5rem 0.375rem;
+}
+
+.scope-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.5rem;
+  border-radius: var(--r-sm);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  text-align: left;
+  text-transform: capitalize;
+  transition: background 0.12s, color 0.12s;
+}
+
+.scope-item:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.scope-item.is-active {
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.scope-item-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-count {
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.scope-item.is-active .scope-count {
+  color: var(--ink-muted);
+}
+
+.scopes-note {
+  margin-top: auto;
+  padding: 0 0.5rem;
+  font-size: 0.6875rem;
+  line-height: 1.55;
+  color: var(--ink-faint);
+}
+
+.qcol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--line-soft);
+  background: var(--canvas);
+}
+
+.console-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.console-toolbar.is-bulk {
+  background: var(--tint);
+  color: var(--ink-muted);
+}
+
+.console-search {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.toolbar-count {
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+
+.qgroup-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  font-family: var(--font-mono-code), monospace;
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+}
+
+.qgroup-head .num {
+  margin-left: auto;
+  color: var(--ink-faint);
+}
+
+.qlist-empty {
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+}
+
+/* ── Queue row ───────────────────────────────────────────── */
+
+.frow {
+  display: grid;
+  grid-template-columns: auto 2.4fr 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+}
+
+.frow:hover {
+  background: var(--surface-hover);
+}
+
+.frow.is-selected {
+  border-left-color: var(--accent);
+  background: var(--tint);
+}
+
+.frow.is-checked {
+  background: var(--tint);
+}
+
+.frow.is-dismissed .frow-title {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.frow-check {
+  display: flex;
+  align-items: center;
+}
+
+.frow-check input {
+  accent-color: var(--accent);
+}
+
+.frow-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  text-align: left;
+}
+
+.frow-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
+.frow-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  font-family: var(--font-mono-code), monospace;
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+}
+
+.frow-state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-width: 2.25rem;
+}
+
+.frow-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--r-full);
+}
+
+.frow-mark.is-accepted {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+.frow-mark.is-rejected {
+  color: var(--ink-muted);
+  background: var(--surface-hover);
+}
+
+/* Control edges need more contrast on the accent-washed rows. */
+.frow.is-selected .btn,
+.frow.is-checked .btn {
+  border-color: var(--line-control-strong, var(--line-control));
+}
+
+@media (max-width: 1180px) {
+  .console {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+
+  .reading {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line-soft);
+    max-height: 60vh;
+  }
+}
+
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--canvas);
+}
+
+.stage-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 1.125rem 1.5rem 1.5rem;
+}
+
+.stage-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.stage-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Same hue, same tint, same meaning as .badge--{severity} — only larger. */
+.stage-sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.stage-sev--critical {
+  color: var(--sev-critical);
+  border-color: color-mix(in srgb, var(--sev-critical) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-critical) var(--tint), transparent);
+}
+
+.stage-sev--high {
+  color: var(--sev-high);
+  border-color: color-mix(in srgb, var(--sev-high) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-high) var(--tint), transparent);
+}
+
+.stage-sev--medium {
+  color: var(--sev-medium);
+  border-color: color-mix(in srgb, var(--sev-medium) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-medium) var(--tint), transparent);
+}
+
+.stage-sev--low {
+  color: var(--sev-low);
+  border-color: color-mix(in srgb, var(--sev-low) 28%, transparent);
+  background: color-mix(in srgb, var(--sev-low) var(--tint), transparent);
+}
+
+.stage-sev--info {
+  color: var(--sev-info);
+  border-color: color-mix(in srgb, var(--sev-info) 32%, transparent);
+  background: color-mix(in srgb, var(--sev-info) var(--tint), transparent);
+}
+
+.stage-title {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* The filename is the informative end of a path, so the directory is what gives
+   way when the row is narrow — never the file. */
+.stage-loc {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.3125rem 0.5625rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--inset);
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
+.stage-loc-dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.stage-loc-file {
+  flex: 0 0 auto;
+  font-weight: 500;
+}
+
+.stage-loc-line {
+  color: var(--accent);
+}
+
+.stage-empty {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+}
+
+.panel {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  padding: 0.875rem 1rem;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+/* ── Decision dock — the point of the screen ────────────────
+   The decision gets the largest, most central controls on the page, and the state it
+   records is shown above them: which way it went, that it was you, and how to undo it.
+   ──────────────────────────────────────────────────────────── */
+
+.dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  padding: 0.75rem 0.875rem 0.875rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-up);
+}
+
+.dock-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.dock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+.btn--decide {
+  min-height: 2.625rem;
+  min-width: 8.5rem;
+  padding: 0 1.125rem;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.btn--decide[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.btn--ghost.btn--decide {
+  min-width: 6rem;
+  color: var(--ink-muted);
+}
+
+.dock-note {
+  max-width: 62rem;
+  font-size: 0.6875rem;
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+.dock-note--bad {
+  color: var(--bad);
+}
+
+/* ── Undo toast — every decision is reversible ───────────────
+   Anchored to the dock rather than the viewport: a floating toast at the bottom of
+   the window lands on top of the decision buttons, which are the one thing that must
+   never be covered. Absolute, so appearing does not shift the stage under the cursor. */
+
+.dock-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 0.625rem;
+  transform: translateX(-50%);
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
+@media (max-width: 1100px) {
+  .stage-inner {
+    padding: 1rem 1rem 1.25rem;
+  }
+
+  .strip-pos-count {
+  white-space: nowrap;
+}
+
+.strip-pos-sub {
+  white-space: nowrap;
+    display: none;
+  }
+}
+
+/* Short or narrow: the screen stops being a fixed three-row frame and simply
+   scrolls, so the stage never collapses to a few unusable lines. */
+@media (max-width: 820px), (max-height: 560px) {
+  .workspace {
+    height: auto;
+    min-height: 0;
+  }
+
+  .reading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.reading-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1rem;
+}
+
+.reading-position {
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+  margin-bottom: 0.5rem;
+}
+
+.reading-empty {
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+/* ── Console: scopes · queue · reading ───────────────────── */
+
+.console {
+  display: grid;
+  grid-template-columns: 13rem minmax(20rem, 1.15fr) minmax(26rem, 1.5fr);
+  /* Rows default to auto, which sizes to content — the tall reading pane would then
+     push the decision dock past the viewport. Pin the row to the container height. */
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.scopes {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 1rem;
+  padding: 0.875rem 0.625rem;
+  border-right: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.scope-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+}
+
+.scope-label {
+  padding: 0 0.5rem 0.375rem;
+}
+
+.scope-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.5rem;
+  border-radius: var(--r-sm);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  text-align: left;
+  text-transform: capitalize;
+  transition: background 0.12s, color 0.12s;
+}
+
+.scope-item:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.scope-item.is-active {
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.scope-item-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-count {
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.scope-item.is-active .scope-count {
+  color: var(--ink-muted);
+}
+
+.scopes-note {
+  margin-top: auto;
+  padding: 0 0.5rem;
+  font-size: 0.6875rem;
+  line-height: 1.55;
+  color: var(--ink-faint);
+}
+
+.qcol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--line-soft);
+  background: var(--canvas);
+}
+
+.console-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.console-toolbar.is-bulk {
+  background: var(--tint);
+  color: var(--ink-muted);
+}
+
+.console-search {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.toolbar-count {
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+
+.qgroup-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  font-family: var(--font-mono-code), monospace;
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+}
+
+.qgroup-head .num {
+  margin-left: auto;
+  color: var(--ink-faint);
+}
+
+.qlist-empty {
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+}
+
+/* ── Queue row ───────────────────────────────────────────── */
+
+.frow {
+  display: grid;
+  grid-template-columns: auto 2.4fr 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+}
+
+.frow:hover {
+  background: var(--surface-hover);
+}
+
+.frow.is-selected {
+  border-left-color: var(--accent);
+  background: var(--tint);
+}
+
+.frow.is-checked {
+  background: var(--tint);
+}
+
+.frow.is-dismissed .frow-title {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+.frow-check {
+  display: flex;
+  align-items: center;
+}
+
+.frow-check input {
+  accent-color: var(--accent);
+}
+
+.frow-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  text-align: left;
+}
+
+.frow-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
+.frow-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  font-family: var(--font-mono-code), monospace;
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+}
+
+.frow-state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-width: 2.25rem;
+}
+
+.frow-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--r-full);
+}
+
+.frow-mark.is-accepted {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+.frow-mark.is-rejected {
+  color: var(--ink-muted);
+  background: var(--surface-hover);
+}
+
+/* Control edges need more contrast on the accent-washed rows. */
+.frow.is-selected .btn,
+.frow.is-checked .btn {
+  border-color: var(--line-control-strong, var(--line-control));
+}
+
+@media (max-width: 1180px) {
+  .console {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+
+  .reading {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line-soft);
+    max-height: 60vh;
+  }
+}
+
+.stage {
+    overflow: visible;
+  }
+
+  .dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+  }
+
+  .coverage-note {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+/* ── Palette: search the whole set and jump ────────────────── */
+
+.palette-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 3.5rem 1.5rem 2rem;
+  background: var(--scrim);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 54rem;
+  max-height: min(36rem, 82dvh);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.palette-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-faint);
+}
+
+.palette-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0.25rem 0;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+
+.palette-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.palette-input:focus {
+  outline: none;
+}
+
+.palette-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.palette-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 14rem) auto;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.4375rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+  text-align: left;
+}
+
+.palette-row:hover {
+  background: var(--surface-hover);
+}
+
+.palette-row.is-active {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+
+.palette-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.palette-title {
+  font-size: 0.8125rem;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palette-row.is-dismissed .palette-title {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+}
+
+/* Paths truncate at the start: the filename is the informative end. */
+.palette-path {
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+.palette-row.is-active .palette-path {
+  color: var(--ink-muted);
+}
+
+.palette-state {
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  justify-self: end;
+}
+
+.palette-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4375rem 0.75rem;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.palette-empty {
+  padding: 1.5rem 0.75rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 760px) {
+  .palette-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .palette-path {
+    display: none;
+  }
+}
+
+/* ── Composer: the single-purpose start screen ─────────────── */
+
+.composer {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 0;
+}
+
+.composer-mark {
+  display: flex;
+  justify-content: center;
+}
+
+.composer-title {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.composer-sub {
+  margin-top: 0.4375rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.composer-modes {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.375rem;
+}
+
+.composer-form {
+  margin-top: 0.875rem;
+}
+
+.composer-input {
+  height: 2.75rem;
+  font-size: 0.9375rem;
+  padding: 0 0.875rem;
+}
+
+.composer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+
+.composer-foot {
+  margin-top: 0.75rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.btn--lg {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font-size: 0.875rem;
+}
+
+.composer-recent {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 3rem;
+}
+
+/* ── Repo queue (batch roll-up) ────────────────────────────── */
+
+.qlist {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  background: var(--line-soft);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.qrow {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1.6fr) 7.5rem minmax(0, 1fr) 3.5rem auto;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.5625rem 0.875rem;
+  background: var(--surface);
+}
+
+.qrow:hover {
+  background: var(--surface-raised);
+}
+
+.qrow-rank {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+.qrow-name {
+  min-width: 0;
+}
+
+.qrow-total {
+  text-align: right;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+@media (max-width: 1100px) {
+  .qrow {
+    grid-template-columns: 2rem minmax(0, 1fr) 7.5rem 3.5rem auto;
+  }
+
+  .qrow-bar {
+    display: none;
+  }
+}
+
+/* ── Finding detail ─────────────────────────────────────── */
+
+.detail-body {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.875rem;
+  margin-top: 0.5rem;
+}
+
+.detail-grid dt {
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+
+.detail-grid dd {
+  margin-top: 0.1875rem;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  word-break: break-word;
+}
+
+.snippet {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--inset);
+  overflow: hidden;
+}
+
+.snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.3125rem 0.625rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+
+.snippet pre {
+  padding: 0.625rem;
+  overflow-x: auto;
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+/* ── Advisories (dependency findings) ───────────────────── */
+
+.advisories {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--line-soft);
+  overflow: hidden;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.advisory {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.5625rem 0.75rem;
+  background: var(--surface);
+}
+
+.advisory-dot {
+  margin-top: 0.375rem;
+}
+
+.advisory-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.advisory-title {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.advisory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.advisory-fact + .advisory-fact::before {
+  content: "·";
+  margin-right: 0.5rem;
+  color: var(--line);
+}
+
+.advisory-fact .mono {
+  color: var(--ink-muted);
+}
+
+.advisory-link {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.advisory-link:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+
+.file-path {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background: var(--inset);
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.75rem;
+  word-break: break-all;
+}
+
+.file-path-line {
+  color: var(--accent);
+}
+
+/* ── AI triage ──────────────────────────────────────────── */
+
+.ai-card {
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  padding: 0.8125rem 1rem;
+}
+
+.ai-card.is-resolved {
+  border-color: var(--line-soft);
+  background: var(--surface-raised);
+}
+
+.ai-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ai-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.ai-reasoning {
+  margin-top: 0.625rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--accent-line);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.ai-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
+
+.meter {
+  flex: 1;
+  height: 0.25rem;
+  border-radius: var(--r-full);
+  background: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--accent);
+}
+
+.ai-verdict-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  background: var(--inset);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.ai-note {
+  margin-top: 0.625rem;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  color: var(--ink-faint);
+}
+
+/* ── AI run banner ──────────────────────────────────────── */
+
+.ai-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.625rem;
+  padding: 0.4375rem 0.8125rem;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+/* Inside the workspace the banner is a full-bleed strip between chrome rows,
+   not a floating card. */
+.ai-banner--strip {
+  margin: 0;
+  border-radius: 0;
+  border-top: none;
+  border-right: none;
+  box-shadow: none;
+  padding: 0.375rem 0.875rem;
+}
+
+.ai-banner--bad {
+  border-left-color: var(--bad);
+}
+
+.ai-banner--ok {
+  border-left-color: var(--ok);
+}
+
+.ai-banner-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-progress {
+  flex: 1 1 6rem;
+  max-width: 14rem;
+  height: 0.25rem;
+  border-radius: var(--r-full);
+  background: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  overflow: hidden;
+}
+
+.ai-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--ok);
+  transition: width 0.2s ease;
+}
+
+/* One blanket rule rather than per-component opt-outs: every hover tint, meter fill
+   and progress bar in the console is decorative motion, and a reviewer who asked the
+   OS for less of it should get none of it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Inline reversal affordance — a decision the reviewer can find again and change. */
+
+/* ── Keyboard help ──────────────────────────────────────── */
+
+.kbd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--scrim);
+}
+
+.kbd-sheet {
+  width: 100%;
+  max-width: 24rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  padding: 1.125rem 1.25rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.kbd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.375rem 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.kbd-row + .kbd-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.6875rem;
+  color: var(--ink-faint);
+}
